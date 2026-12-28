@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError, as_completed
@@ -10,6 +11,18 @@ from typing import Any
 from eval_harness.adapters.base import AgentAdapter
 from eval_harness.graders.base import BaseGrader
 from eval_harness.schemas import AgentTrace, EvalCase, EvalResult, SuiteReport
+
+_BEARER_RE = re.compile(r"(Bearer\s+)[A-Za-z0-9._\-]+", re.IGNORECASE)
+_KV_SECRET_RE = re.compile(
+    r"((?:api_key|token|secret|password|authorization)\s*[=:]\s*)([^\s,;'\"]+)",
+    re.IGNORECASE,
+)
+
+
+def _redact_error_text(text: str) -> str:
+    """Redact common credential patterns from error messages."""
+    redacted = _BEARER_RE.sub(r"\1[REDACTED]", text)
+    return _KV_SECRET_RE.sub(r"\1[REDACTED]", redacted)
 
 
 class EvalRunner:
@@ -38,8 +51,12 @@ class EvalRunner:
                     return trace
                 last_error = trace.error
             except Exception as exc:  # noqa: BLE001
-                last_error = f"{type(exc).__name__}: {exc}"
-        return AgentTrace(case_id=case.case_id, output="", error=last_error or "Unknown error")
+                last_error = _redact_error_text(f"{type(exc).__name__}: {exc}")
+        return AgentTrace(
+            case_id=case.case_id,
+            output="",
+            error=_redact_error_text(last_error) if last_error else "Unknown error",
+        )
 
     def _evaluate_case(self, case: EvalCase) -> EvalResult:
         trace = self._invoke_with_retries(case)

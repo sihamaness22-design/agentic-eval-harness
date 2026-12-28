@@ -77,7 +77,11 @@ class MLflowTracker:
         except ImportError:
             return None
 
-        dataset_hash = compute_dataset_sha256(dataset_path) if dataset_path else "none"
+        dataset_hash = (
+            compute_dataset_sha256(dataset_path)
+            if dataset_path is not None and dataset_path.is_file()
+            else "none"
+        )
         params: dict[str, Any] = {
             "suite_name": report.suite_name,
             "harness_run_id": report.run_id,

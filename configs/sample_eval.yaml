@@ -1,0 +1,15 @@
+suite_name: sample_eval
+dataset: datasets/sample_cases.jsonl
+adapter: mock
+prompt_version: v1.0.0
+max_workers: 4
+retries: 1
+case_timeout_seconds: 15.0
+
+graders:
+  enforce_tool_order: false
+  forbidden_tools:
+    - drop_database
+  exact_match: false
+  max_latency_ms: 2000.0
+  max_total_tokens: 4096
